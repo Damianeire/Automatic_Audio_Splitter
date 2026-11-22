@@ -5,6 +5,7 @@ export const EXPORT = (() => {
   const TIME = String.raw`\d+:\d{1,2}(?:\.\d+)?`;
   const LOOP_LINE = new RegExp(String.raw`^\s*(${TIME})\s*(?:-\s*(${TIME})\s*)?\|\s*(.+?)\s*$`);
   const LIST_LINE = new RegExp(String.raw`^\s*-\s*(${TIME})\s*-\s*(${TIME})(?:\s*\(([^)]*)\))?:\s*(.+?)\s*$`);
+  const LIST_HEAD = new RegExp(String.raw`^\s*-\s*${TIME}\s*-\s*${TIME}(?:\s*\([^)]*\))?:\s*`);
   const BLOCK = /^```loops[ \t]*\n([\s\S]*?)^```/gm;
   const PLACEHOLDER = /^Tune \d+$/;
   const DANCES = new Set(["reel", "jig", "slip jig", "single jig", "double jig", "polka", "slide", "hornpipe",
@@ -348,9 +349,58 @@ export const EXPORT = (() => {
     return { text: out, count };
   }
 
+  // Link the names in Tune Finder's "Identified tunes:" lists to the notes the export
+  // made or matched. Each list line is matched by its times to a section of the loops
+  // block above its list, and noteFor(section name) gives the link target for that
+  // section's note ("Trad Tunes/X" only when the bare name is ambiguous), or "".
+  // Lines already linked, sections with no note and Tune N are left alone, as is
+  // anything in frontmatter or code blocks. Returns { text, count, names }.
+  function linkIdentified(text, noteFor) {
+    const lines = text.split("\n");
+    let i = 0;
+    if (/^---\r?$/.test(lines[0])) {
+      const close = lines.findIndex((l, n) => n > 0 && /^---\r?$/.test(l));
+      if (close > 0) i = close + 1;
+    }
+    let fence = null, block = null, sections = [], inList = false, count = 0;
+    const names = [];
+    for (; i < lines.length; i++) {
+      const line = lines[i];
+      const f = /^\s*(`{3,}|~{3,})\s*([^\s`]*)/.exec(line);
+      if (fence) {
+        if (f && f[1][0] === fence[0] && f[1].length >= fence.length && !f[2]) {
+          if (block) sections = parseSections("```loops\n" + block.join("\n") + "\n```\n");
+          fence = null; block = null;
+        } else if (block) block.push(line);
+        continue;
+      }
+      if (f) { fence = f[1]; block = f[2] === "loops" ? [] : null; inList = false; continue; }
+      if (/^Identified tunes:\s*$/.test(line)) { inList = true; continue; }
+      const item = inList ? parseListLine(line) : null;
+      if (!item) { inList = false; continue; }
+      if (item.link) continue;
+      const sec = sections.find((s) => findIdentified(s, [item]));
+      if (!sec || isPlaceholder(sec.name)) continue;
+      const target = noteFor(sec.name);
+      if (!target) continue;
+      // The name starts after "times (label): " and runs to the comma before type and
+      // key, or to the thesession link; names may hold commas of their own.
+      const start = LIST_HEAD.exec(line)[0].length;
+      let end = start;
+      for (let k = 1; k < item.name.split(",").length; k++) end = line.indexOf(",", end) + 1;
+      const rest = line.slice(end).search(/\s*(?:,|\(\[thesession\]|\r?$)/);
+      end += rest < 0 ? line.length - end : rest;
+      const shown = target.split("/").pop();
+      lines[i] = line.slice(0, start) + (shown === target ? `[[${target}]]` : `[[${target}|${shown}]]`) + line.slice(end);
+      count++;
+      names.push(shown);
+    }
+    return { text: lines.join("\n"), count, names };
+  }
+
   const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   return { parseTime, cleanName, isPlaceholder, nameKey, parseSections, parseListLine, parseIdentified,
     findIdentified, looseKey, looseMatch, fileNameProblem, tuneIdOf, nameProblem, buildRows, aliasFor, renameInLoops, frontmatterOf,
-    setFileParts, noteDate, shortTune, setFileName, planSetRenames, unwrap, linkValues, retargetLinks, plural };
+    setFileParts, noteDate, shortTune, setFileName, planSetRenames, unwrap, linkValues, retargetLinks, linkIdentified, plural };
 })();

@@ -1,6 +1,7 @@
 // Export tunes: cut each named tune in a session note's loops blocks into its own
 // file ("yyyymmdd Tune Name.mp3") and link it from the tune's own note, then name
-// each set file after its tunes ("yyyymmdd Set 1 - Silver Spear, Kesh.m4a").
+// each set file after its tunes ("yyyymmdd Set 1 - Silver Spear, Kesh.m4a"), and
+// link the names in Tune Finder's "Identified tunes:" list to the tunes' notes.
 // Named tunes with no note of their own are listed first in a window: tick
 // "Create note" to make a tune note for them, or "Use existing" to rename the
 // section to a note that is already there, so the export links it.
@@ -217,6 +218,21 @@ async function renameSetFiles(app: App, session: TFile): Promise<{ renamed: stri
 	return { renamed, problems };
 }
 
+// Turn the names in Tune Finder's "Identified tunes:" lists into links to the tune
+// notes that now exist, whether just created, chosen with Use existing or already
+// there. Returns how many names were linked.
+async function linkIdentifiedTunes(app: App, session: TFile): Promise<number> {
+	const files = app.vault.getMarkdownFiles().filter((f) => f.path !== session.path);
+	const noteFor = (name: string) => {
+		const same = files.filter((f) => L.nameKey(f.basename) === L.nameKey(name));
+		const file = same.find((f) => f.path.startsWith(TUNE_FOLDER + "/")) || same[0];
+		return file ? app.metadataCache.fileToLinktext(file, session.path, true) : "";
+	};
+	let n = 0;
+	await app.vault.process(session, (t) => { const r = L.linkIdentified(t, noteFor); n = r.count; return r.text; });
+	return n;
+}
+
 export async function exportTunes(plugin: TradSplitPlugin, session: TFile): Promise<void> {
 	const app = plugin.app;
 	if (!plugin.exe(false)) return;
@@ -317,6 +333,8 @@ export async function exportTunes(plugin: TradSplitPlugin, session: TFile): Prom
 		const sets = await renameSetFiles(app, session);
 		if (sets.renamed.length) done.push(`renamed ${L.plural(sets.renamed.length, "set file")}`);
 		problems.push(...sets.problems);
+		const linked = await linkIdentifiedTunes(app, session);
+		if (linked) done.push(`linked ${L.plural(linked, "tune")} in Identified tunes`);
 		const head = [...done, ...problems].join("; ");
 		new Notice(head ? `${head[0].toUpperCase()}${head.slice(1)}.\n${out}` : out, 15000);
 	} catch (e) {
