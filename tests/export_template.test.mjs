@@ -500,3 +500,74 @@ test("renaming set files in a vault: files moved, every note's links and file: l
   assert.deepEqual((await renameSetFiles(session)).renamed, []);
   assert.deepEqual(store, before);
 });
+
+const LISTED = `---
+title: Identified tunes:
+---
+## Set 1
+\`\`\`loops
+file: Sessions/S/01 Set 1.m4a
+0:00 - 2:23.5 | Johnny Allen's
+2:21.5 - 4:03 | The Roscommon
+4:01 - 6:12 | Farewell, My Love
+6:10 - 8:06.5 | Hanly's
+8:06.5 - 9:00 | Tune 5
+\`\`\`
+Identified tunes:
+- 0:00 - 2:23.5: Johnny Allen's, Reel, D mix ([thesession](https://thesession.org/tunes/278#setting45213))
+- 2:21.5 - 4:03: The Roscommon, Reel, E dor ([thesession](https://thesession.org/tunes/637#setting50768))
+- 4:01 - 6:12: Farewell, My Love, Slip Jig, E dor ([thesession](https://thesession.org/tunes/1#setting2))
+- 6:10 - 8:06.5: [[Hanly's]], Reel, C ([thesession](https://thesession.org/tunes/1664#setting40284))
+- 8:06.5 - 9:00: The Woman of the House, Reel, G ([thesession](https://thesession.org/tunes/5#setting5))
+
+Johnny Allen's was great.
+
+## Set 2
+\`\`\`loops
+file: Sessions/S/02 Set 2.m4a
+0:00 - 1:40 | Hughie Travers' in G
+1:40.1 - 3:00 | The Mouse in the Mug
+\`\`\`
+Identified tunes:
+- 0:00 - 1:40 (Hughie Travers' in G): Hughie Travers', Reel, G ([thesession](https://thesession.org/tunes/3#setting3))
+- 1:40 - 3:00: The Mouse in the Mug, Jig
+
+\`\`\`
+Identified tunes:
+- 0:00 - 1:40: Hughie Travers', Reel, G
+\`\`\`
+`;
+
+test("identified tunes: names become links to the section's note; others untouched", () => {
+  const notes = { "johnny allen's": "Johnny Allen's", "the roscommon": "The Roscommon", "farewell, my love": "Farewell, My Love",
+    "hanly's": "Hanly's", "hughie travers' in g": "Hughie Travers' in G", "tune 5": "Tune 5" };
+  const asked = [];
+  const r = E.linkIdentified(LISTED, (name) => { asked.push(name); return notes[E.nameKey(name)] || ""; });
+  const lines = r.text.split("\n");
+  const at = (start) => lines.filter((l) => l.startsWith(start));
+  assert.deepEqual(at("- 0:00 - 2:23.5"), ["- 0:00 - 2:23.5: [[Johnny Allen's]], Reel, D mix ([thesession](https://thesession.org/tunes/278#setting45213))"]);
+  assert.deepEqual(at("- 2:21.5"), ["- 2:21.5 - 4:03: [[The Roscommon]], Reel, E dor ([thesession](https://thesession.org/tunes/637#setting50768))"]);
+  // A comma in the name, and the note's own name where Tune Finder's differs.
+  assert.deepEqual(at("- 4:01"), ["- 4:01 - 6:12: [[Farewell, My Love]], Slip Jig, E dor ([thesession](https://thesession.org/tunes/1#setting2))"]);
+  assert.deepEqual(at("- 0:00 - 1:40 ("), ["- 0:00 - 1:40 (Hughie Travers' in G): [[Hughie Travers' in G]], Reel, G ([thesession](https://thesession.org/tunes/3#setting3))"]);
+  // Already a link, Tune N, no note, and the list inside a code block: unchanged.
+  for (const l of ["- 6:10 - 8:06.5: [[Hanly's]]", "- 8:06.5 - 9:00: The Woman", "- 1:40 - 3:00: The Mouse in the Mug, Jig",
+    "- 0:00 - 1:40: Hughie Travers', Reel, G"]) {
+    assert.equal(lines.filter((x) => x.startsWith(l)).length, 1, l);
+  }
+  assert.ok(r.text.includes("\nJohnny Allen's was great.\n"));
+  assert.ok(r.text.startsWith("---\ntitle: Identified tunes:\n---\n"));
+  assert.equal(r.count, 4);
+  assert.deepEqual(r.names, ["Johnny Allen's", "The Roscommon", "Farewell, My Love", "Hughie Travers' in G"]);
+  assert.ok(!asked.includes("Tune 5"));
+  // Set 2's 0:00 line is matched within Set 2's block, not Set 1's.
+  assert.equal(E.linkIdentified(r.text, () => "X").count, 1);
+});
+
+test("identified tunes: a path when the name is ambiguous, shown as the name; CRLF kept", () => {
+  const text = "```loops\r\nfile: a.m4a\r\n0:00 - 1:00 | Kesh\r\n```\r\nIdentified tunes:\r\n- 0:00 - 1:00: The Kesh, Jig, G\r\n";
+  const r = E.linkIdentified(text, () => "Trad Tunes/The Kesh");
+  assert.equal(r.text.split("\n")[5], "- 0:00 - 1:00: [[Trad Tunes/The Kesh|The Kesh]], Jig, G\r");
+  const bare = "```loops\nfile: a.m4a\n0:00 - 1:00 | Kesh\n```\nIdentified tunes:\n- 0:00 - 1:00: The Kesh\n";
+  assert.equal(E.linkIdentified(bare, () => "The Kesh").text.split("\n")[5], "- 0:00 - 1:00: [[The Kesh]]");
+});

@@ -7,7 +7,7 @@ For each memo it can produce:
 - Audio files: `01 Chat 1.m4a`, `02 Set 1.m4a`, `03 Chat 2.m4a` and so on, tagged with the album `yyyymmdd <memo name>`. By default they are cut with stream copy, so it is fast and there is no quality loss. `--sets-only` skips the chat.
 - A Reaper project, `<memo>.RPP`. It has the memo on one track and a coloured region for each segment, so you can check the boundaries, drag them, rename regions, and cut again from your edits.
 - A regions CSV in the same format as Reaper's Region/Marker Manager.
-- An Obsidian note with YAML frontmatter, one section per set with an embedded player, and `tunes::` / `notes::` Dataview fields for you to fill in.
+- An Obsidian note with YAML frontmatter and one section per set with an embedded player.
 - A plot of the detection scores, for tuning.
 
 ## How it works
@@ -81,6 +81,8 @@ Once the tune names and boundaries in a session note's `loops` blocks are right,
 Sections still called `Tune 2` and so on are skipped until you name them, unless you use `--all`. A trailing `?` is dropped from names. If the same tune comes up twice in one session, the second file gets ` (2)`. Files that already exist are left alone, so running it again is safe; use `--force` to replace them. From Terminal, tunes with no note of their own are listed in the summary, and no note is created for them. From Obsidian, the Export tunes template lists those tunes in a window first: tick Create note to make `Trad Tunes/<Tune Name>.md` from your `Templates/Trad Template.md` (with type, key and the thesession link from Tune Finder's Identified tunes list), or Use existing to rename the section to a near-matching note you already have (for example Primrose Lasses to Primrose Lass). Notes are matched on the thesession tune number first (Tune Finder's link against each note's `session:`), so two different tunes with the same name, like the two Hughie Travers', are kept apart; the new note's name can be edited, and when another tune has the same name the key is suggested in it ("Hughie Travers' in A dor") with the plain name kept as an alias. The export then links the recording into those notes. Export without creating runs the export as before; Cancel does nothing. Sections still called `Tune 2` that Tune Finder has identified are listed in the same window as `Tune 2 → Carolan's Concerto`, with the name ready to edit. Leave the row unticked to just rename the section, tick Create note or Use existing as for any other tune (Use existing is ticked for you when a note of that name exists), or tick Leave as Tune N to keep it as it is. Sections Tune Finder hasn't identified are still skipped.
 
 From Obsidian, Export tunes then names each set file after its tunes: `02 Set 1.m4a` becomes `20251122 Set 1 - Silver Spear, Kesh, Lucy Farr's.m4a`. The date is the note's `date:` (or, from a tune note, the date in the file or session folder name). A leading "The" is dropped, a tune still called `Tune 2` shows as `Unnamed`, and a name over 80 characters ends with a count of the tunes left out (`... Nightcap +2`). Sets with no named tunes keep their name. Every embed, link and loops `file:` line in the vault that pointed at the old name is updated, including tune notes made with Add loops; a `02 Set 1.m4a` in another session folder is a different file and is left alone. Running it again only renames a set whose tune names have changed. If a file with the new name already exists, the set file keeps its name and the notice says so. From Terminal, set files are not renamed.
+
+Last, Export tunes links the names in Tune Finder's Identified tunes list to the tune notes that now exist: `- 0:00 - 2:23.5: Johnny Allen's, Reel, D mix (...)` becomes `- 0:00 - 2:23.5: [[Johnny Allen's]], Reel, D mix (...)`. Each line is matched by its times to a section in the loops block above it, and the link goes to that section's note under the note's own name, so a section renamed with Use existing or created as "Hughie Travers' in G" links there. Names already linked, sections still called `Tune 2` and tunes with no note are left as they are, and nothing outside those lists is changed. From Terminal, the list is not changed.
 
 Rename set files as a finishing step. The Reaper project still calls the region `Set 1`, so cutting again with `--from-reaper` makes a fresh `02 Set 1.m4a`, while the note keeps playing the renamed file. The renamed files keep their `Set 1` title tag.
 
@@ -191,7 +193,7 @@ vault = "~/Obsidian/Trad Tunes"
 obsidian = true
 ```
 
-The note frontmatter includes `date`, `time`, `source`, `duration`, `set_count`, `music_minutes`, an empty `location` and `players`, and `tags: [session]`. Each set section has `tunes::` and `notes::` inline fields that you can query with Dataview.
+The note frontmatter includes `date`, `time`, `source`, `duration`, `set_count`, `music_minutes`, an empty `location` and `players`, and `tags: [session]`.
 
 ## Config file
 

@@ -42,11 +42,22 @@ export function isReaperProject(path: string): boolean {
 
 /**
  * trad-split runs for these files: all recordings in one run (the model is
- * loaded once), then one run per Reaper project. force and rescan are passed
- * either way so the run does what the window shows, whatever the config says.
+ * loaded once), then one run per Reaper project. The window's switches are passed
+ * either way so the run does what the window shows, whatever the config says;
+ * joined and appleMusic are left to the config when the window has not read it yet.
  */
-export function splitRuns(paths: string[], opts: { force: boolean; rescan: boolean }): string[][] {
-	const flags = [opts.force ? "--force" : "--no-force", opts.rescan ? "--rescan" : "--no-rescan"];
+export interface SplitSwitches {
+	force: boolean;
+	rescan: boolean;
+	joined?: boolean;
+	appleMusic?: boolean;
+}
+
+export function splitRuns(paths: string[], opts: SplitSwitches): string[][] {
+	const flag = (on: boolean, name: string) => (on ? `--${name}` : `--no-${name}`);
+	const flags = [flag(opts.force, "force"), flag(opts.rescan, "rescan")];
+	if (opts.joined !== undefined) flags.push(flag(opts.joined, "joined"));
+	if (opts.appleMusic !== undefined) flags.push(flag(opts.appleMusic, "apple-music"));
 	const memos = paths.filter((p) => !isReaperProject(p));
 	const runs = memos.length ? [[...memos, ...flags]] : [];
 	for (const rpp of paths.filter(isReaperProject)) runs.push(["--from-reaper", rpp, ...flags]);
