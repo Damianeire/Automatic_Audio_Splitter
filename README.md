@@ -7,7 +7,7 @@ For each memo it can produce:
 - Audio files: `01 Chat 1.m4a`, `02 Set 1.m4a`, `03 Chat 2.m4a` and so on, tagged with the album `yyyymmdd <memo name>`. By default they are cut with stream copy, so it is fast and there is no quality loss. `--sets-only` skips the chat.
 - A Reaper project, `<memo>.RPP`. It has the memo on one track and a coloured region for each segment, so you can check the boundaries, drag them, rename regions, and cut again from your edits.
 - A regions CSV in the same format as Reaper's Region/Marker Manager.
-- An Obsidian note with YAML frontmatter, one section per set with an embedded player, and `tunes::` / `notes::` Dataview fields for you to fill in.
+- An Obsidian note with YAML frontmatter and one section per set with an embedded player.
 - A plot of the detection scores, for tuning.
 
 ## How it works
@@ -193,7 +193,7 @@ vault = "~/Obsidian/Trad Tunes"
 obsidian = true
 ```
 
-The note frontmatter includes `date`, `time`, `source`, `duration`, `set_count`, `music_minutes`, an empty `location` and `players`, and `tags: [session]`. Each set section has `tunes::` and `notes::` inline fields that you can query with Dataview.
+The note frontmatter includes `date`, `time`, `source`, `duration`, `set_count`, `music_minutes`, an empty `location` and `players`, and `tags: [session]`.
 
 ## Config file
 

@@ -96,7 +96,6 @@ def obsidian_note(*, title: str, source: Path, recorded: datetime, length: float
             lines += [f"![[{link(files[i])}]]", *loops_block(link(files[i]), s, tail), ""]
         elif len(s.tunes()) > 1:
             lines += [f"- {clock(a)} {name}" for a, _, name in s.tunes()] + [""]
-        lines += ["tunes:: ", "notes:: ", ""]
 
     lines += ["## Timeline", "", "| # | Segment | Start | End | Length |", "|---|---|---|---|---|"]
     for n, s in enumerate(segments, 1):
