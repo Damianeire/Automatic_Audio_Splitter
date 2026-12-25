@@ -1,6 +1,6 @@
 // The Split window: pick recordings (or a Reaper project to re-cut), run
 // trad-split on them with a live log, then open what it made.
-import { App, Modal, Notice, Setting, TFile, TFolder, normalizePath } from "obsidian";
+import { App, Modal, Notice, Setting, TFile, TFolder, ToggleComponent, normalizePath } from "obsidian";
 import { basename, relative } from "path";
 import type TradSplitPlugin from "./main";
 import { ProgressLog, isReaperProject, lastLines, sessionDirs, splitRuns } from "./progress";
@@ -28,6 +28,9 @@ export class SplitModal extends Modal {
 	private paths: string[];
 	private force = false;
 	private rescan = false;
+	// From the saved defaults once they are read; until then the config decides.
+	private joined?: boolean;
+	private appleMusic?: boolean;
 	private run: Run | null = null;
 	private running = false;
 	private dirs: string[] = [];
@@ -77,12 +80,32 @@ export class SplitModal extends Modal {
 		this.renderList();
 
 		const where = contentEl.createEl("p", { cls: "setting-item-description", text: "Reading trad-split's settings…" });
-		this.plugin.options().then((o) => {
-			const v = o.values;
+		const joinedSetting = new Setting(contentEl).setName("One mp3 of all the sets")
+			.setDesc("Every set back to back with the chat left out, for listening straight through.");
+		const appleSetting = new Setting(contentEl).setName("Add it to Apple Music")
+			.setDesc("Only the first time; splitting again does not add a second copy.");
+		let joinedToggle: ToggleComponent | undefined;
+		let appleToggle: ToggleComponent | undefined;
+		const showWhere = (v: Record<string, unknown>) => {
 			const out = v.output ? `Session folders go in ${v.output}` : "Session folders go next to each recording";
 			const makes = [v.obsidian && "a note", v.audio && (v.sets_only ? "set files" : "set and chat files"),
-				v.joined && "one mp3 of all the sets", v.reaper && "a Reaper project"].filter(Boolean).join(", ");
-			where.setText(`${out}, with ${makes || "nothing (all outputs are off)"}. Change this in Settings > trad-split.`);
+				this.joined && "one mp3 of all the sets", v.reaper && "a Reaper project"].filter(Boolean).join(", ");
+			where.setText(`${out}, with ${makes || "nothing (all outputs are off)"}. Change the defaults in Settings > trad-split.`);
+		};
+		joinedSetting.addToggle((t) => (joinedToggle = t).setDisabled(true));
+		appleSetting.addToggle((t) => (appleToggle = t).setDisabled(true));
+		this.plugin.options().then((o) => {
+			const v = o.values;
+			this.joined = Boolean(v.joined);
+			this.appleMusic = Boolean(v.apple_music);
+			appleToggle!.setValue(this.appleMusic).setDisabled(!this.joined)
+				.onChange((on) => (this.appleMusic = on));
+			joinedToggle!.setValue(this.joined).setDisabled(false).onChange((on) => {
+				this.joined = on;
+				appleToggle!.setDisabled(!on);
+				showWhere(v);
+			});
+			showWhere(v);
 		}).catch((e) => where.setText(`Could not read trad-split's settings: ${e.message}`));
 
 		new Setting(contentEl).setName("Replace an existing note and Reaper project")
@@ -161,7 +184,7 @@ export class SplitModal extends Modal {
 
 		let failed = "";
 		let stopped = false;
-		for (const args of splitRuns(this.paths, { force: this.force, rescan: this.rescan })) {
+		for (const args of splitRuns(this.paths, { force: this.force, rescan: this.rescan, joined: this.joined, appleMusic: this.appleMusic })) {
 			const progress = new ProgressLog();
 			this.run = runTradSplit(exe, args, (text) => {
 				for (const l of progress.feed(text)) this.line(l);

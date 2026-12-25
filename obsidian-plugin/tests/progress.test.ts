@@ -23,6 +23,12 @@ test("recordings share one run, each Reaper project gets its own", () => {
 	assert.deepEqual(splitRuns([], { force: false, rescan: false }), []);
 });
 
+test("joined and Apple Music are passed once the window knows them", () => {
+	assert.deepEqual(splitRuns(["/a.m4a"], { force: false, rescan: false, joined: true, appleMusic: false }), [
+		["/a.m4a", "--no-force", "--no-rescan", "--joined", "--no-apple-music"],
+	]);
+});
+
 test("last lines skip blanks", () => {
 	assert.equal(lastLines("a\n\nb\n c \n\n", 2), "b\nc");
 });
